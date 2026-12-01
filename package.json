@@ -1,0 +1,6 @@
+{
+  "name": "nofo-internal-management",
+  "private": true,
+  "description": "NOFO Internal Management System (PHP + PostgreSQL). File ini hanya untuk Vercel: menetapkan versi Node.js yang dipakai runtime vercel-php.",
+  "engines": { "node": "22.x" }
+}

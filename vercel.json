@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["sin1"],
+  "functions": {
+    "api/*.php": { "runtime": "vercel-php@0.9.0" }
+  },
+  "routes": [
+    { "src": "/(config|includes|database)(/.*)?", "dest": "/api/halaman.php?h=404" },
+    { "src": "/(setup|cek_koneksi)\\.php", "dest": "/api/halaman.php?h=404" },
+    { "src": "/(\\.htaccess|vercel\\.json|package\\.json)", "dest": "/api/halaman.php?h=404" },
+    { "src": "/", "dest": "/api/halaman.php?h=index" },
+    { "src": "/(index|login|logout)\\.php", "dest": "/api/halaman.php?h=$1" }
+  ]
+}
