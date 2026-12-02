@@ -11,8 +11,8 @@ nofo/
 ├── config/db.php          koneksi database (host, port, nama database, user, password)
 ├── includes/auth.php      sesi login, token CSRF, hak akses per jabatan (HAK_AKSES)
 ├── includes/sesi_db.php   sesi login di database (khusus Vercel)
-├── api/                   endpoint PHP untuk baca & simpan data (CRUD)
-├── api/halaman.php        penerus halaman utama (khusus Vercel)
+├── api/index.php          satu pintu masuk semua request API (dan halaman utama di Vercel)
+├── aksi/                  isi tiap endpoint: baca & simpan data (CRUD)
 ├── assets/css, assets/js  tampilan & interaksi dashboard dan halaman login
 ├── database/nofo.sql      skrip database: tabel, aturan bisnis, data awal
 ├── database/nofo_uji_aturan.sql   uji aturan (sengaja error)
@@ -50,7 +50,7 @@ Password awal dibagikan terpisah oleh tim.
 ## Deploy online (Vercel + Supabase)
 
 1. **Supabase**: buat project (region Southeast Asia / Singapore). Buka **SQL Editor**, tempel seluruh
-   isi `database/nofo.sql`, klik **Run**. Bagian 6b otomatis menutup akses Data API Supabase ke tabel.
+   isi `database/nofo.sql`, klik **Run**. Bagian 5b otomatis menutup akses Data API Supabase ke tabel.
 2. Di Supabase klik **Connect** → bagian **Session pooler** (IPv4) → catat host, port, user.
 3. **GitHub**: upload seluruh isi folder ini ke repository.
 4. **Vercel**: Add New → Project → import repository → isi **Environment Variables**:
@@ -68,7 +68,11 @@ Password awal dibagikan terpisah oleh tim.
    Lalu klik **Deploy**. PHP dijalankan runtime komunitas `vercel-php@0.9.0` (PHP 8.5), region `sin1`.
 5. **Kembali ke data awal** kapan saja: jalankan ulang `database/nofo.sql` di SQL Editor Supabase.
 
-## API (folder `api/`)
+## API
+
+Semua endpoint dipanggil lewat satu file: `api/index.php?ep=<nama>` (contoh `api/index.php?ep=data`),
+isinya ada di folder `aksi/`. Satu pintu ini dipakai karena di Vercel setiap file PHP di `api/`
+dihitung satu fungsi serverless, dan paket gratis dibatasi 12 fungsi.
 
 Semua endpoint wajib login. Endpoint simpan memakai POST + JSON + header `X-CSRF-Token`,
 dan dijalankan dalam **satu transaksi**: kalau satu langkah ditolak, semua dibatalkan.
@@ -76,20 +80,20 @@ Riwayat proyek ditulis otomatis oleh trigger database (aplikasi hanya mengirim s
 
 | Endpoint | Hak (jabatan) | Fungsi |
 |---|---|---|
-| `data.php` (GET) | semua | Semua data dashboard; kas hanya untuk CEO/CFO |
-| `proyek_tambah.php` | CEO, COO, CMO, CFO | Proyek baru + item (status awal Approach) |
-| `proyek_revisi.php` | CEO, COO, CMO, CFO | Revisi nama, PIC, tanggal dibuat, tanggal MoU |
-| `item_simpan.php` | CEO, COO, CMO, CFO | Tambah / ubah / hapus item proyek |
-| `proyek_status.php` | CEO, COO, CMO, CFO | Ubah status: kirim sampel, Deal, Sampel Gagal, Belum Deal, buka ulang |
-| `sampel_tambah.php` | CEO, COO | Sampel QC baru |
-| `sampel_hasil.php` | CEO, COO | Isi hasil QC (Lolos / Tidak Lolos) |
-| `mitra_simpan.php` | klien: CEO, COO, CMO, CFO · supplier: CEO, COO | Tambah / ubah mitra |
-| `mitra_tandai.php` | sama dengan di atas | Tandai mitra sebagai klien / supplier juga |
-| `mitra_hapus.php` | CEO, COO, CMO, CFO | Hapus klien |
-| `produk_simpan.php`, `produk_hapus.php` | CEO, COO | Katalog produk supplier |
-| `komoditas_tambah.php` | CEO, COO | Master komoditas |
-| `kas_tambah.php` | CEO, CFO | Transaksi kas (pemasukan / pengeluaran) |
-| `anggota_simpan.php`, `anggota_reset.php` | CTO | Akun anggota tim & reset password |
+| `data` (GET) | semua | Semua data dashboard; kas hanya untuk CEO/CFO |
+| `proyek_tambah` | CEO, COO, CMO, CFO | Proyek baru + item (status awal Approach) |
+| `proyek_revisi` | CEO, COO, CMO, CFO | Revisi nama, PIC, tanggal dibuat, tanggal MoU |
+| `item_simpan` | CEO, COO, CMO, CFO | Tambah / ubah / hapus item proyek |
+| `proyek_status` | CEO, COO, CMO, CFO | Ubah status: kirim sampel, Deal, Sampel Gagal, Belum Deal, buka ulang |
+| `sampel_tambah` | CEO, COO | Sampel QC baru |
+| `sampel_hasil` | CEO, COO | Isi hasil QC (Lolos / Tidak Lolos) |
+| `mitra_simpan` | klien: CEO, COO, CMO, CFO · supplier: CEO, COO | Tambah / ubah mitra |
+| `mitra_tandai` | sama dengan di atas | Tandai mitra sebagai klien / supplier juga |
+| `mitra_hapus` | CEO, COO, CMO, CFO | Hapus klien |
+| `produk_simpan`, `produk_hapus` | CEO, COO | Katalog produk supplier |
+| `komoditas_tambah` | CEO, COO | Master komoditas |
+| `kas_tambah` | CEO, CFO | Transaksi kas (pemasukan / pengeluaran) |
+| `anggota_simpan`, `anggota_reset` | CTO | Akun anggota tim & reset password |
 
 Balasan: `{"ok": true, "pesan": "..."}` atau `{"ok": false, "error": "..."}` dengan kode HTTP
 400 (isian salah), 401 (belum login), 403 (tidak punya hak / token salah), 409 (ditolak aturan bisnis).
@@ -104,7 +108,7 @@ Balasan: `{"ok": true, "pesan": "..."}` atau `{"ok": false, "error": "..."}` den
   dan perubahan jabatan langsung berlaku.
 - Hak akses per jabatan ditulis sekali di `includes/auth.php` dan dipakai oleh dashboard maupun API.
 - Form login & logout memakai token CSRF; logout hanya lewat tombol (POST).
-- Folder `config/`, `includes/`, dan `database/` tidak bisa dibuka langsung dari browser
+- Folder `config/`, `includes/`, `aksi/`, dan `database/` tidak bisa dibuka langsung dari browser
   (`.htaccess` di XAMPP, aturan `routes` di `vercel.json` saat online).
 - Password database tidak ditulis di kode: online diambil dari Environment Variables Vercel,
   koneksi ke Supabase memakai SSL.

@@ -112,7 +112,7 @@ function err(msg){const b=$('ferr');if(b)b.innerHTML=`<div class="msg w">${msg}<
 // ===================== API: baca & simpan ke database lewat PHP =====================
 let TERAKHIR_MUAT = 0;
 async function muatData(){
-  const r = await fetch('api/data.php', {credentials: 'same-origin', cache: 'no-store'});
+  const r = await fetch('api/index.php?ep=data', {credentials: 'same-origin', cache: 'no-store'});
   if (r.status === 401) { location.href = 'login.php?habis=1'; throw new Error('Sesi login berakhir.'); }
   const j = await r.json().catch(() => ({ok: false, error: 'Server tidak merespons dengan benar.'}));
   if (!j.ok) throw new Error(j.error || 'Data gagal dimuat.');
@@ -127,7 +127,8 @@ async function muatData(){
 async function api(ep, body){
   let r;
   try {
-    r = await fetch('api/' + ep, {method: 'POST', credentials: 'same-origin',
+    // semua endpoint lewat satu pintu api/index.php (lihat komentar di file itu)
+    r = await fetch('api/index.php?ep=' + encodeURIComponent(ep.replace(/\.php$/, '')), {method: 'POST', credentials: 'same-origin',
       headers: {'Content-Type': 'application/json', 'X-CSRF-Token': NOFO.csrf}, body: JSON.stringify(body)});
   } catch (e) { return {ok: false, error: 'Tidak bisa terhubung ke server. Pastikan Apache di XAMPP menyala.'}; }
   if (r.status === 401) { location.href = 'login.php?habis=1'; return {ok: false, error: 'Sesi login berakhir.'}; }

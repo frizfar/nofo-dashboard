@@ -10,8 +10,8 @@
 --   3. Fungsi bantu & aturan bisnis (trigger)
 --   4. Index
 --   5. View
+--   5b. Khusus Supabase (otomatis dilewati di PostgreSQL biasa)
 --   6. Data awal (data fiktif untuk demo)
---   6b. Khusus Supabase (otomatis dilewati di PostgreSQL biasa)
 --   7. Cek hasil
 --
 -- Cara pakai (DBeaver):
@@ -669,6 +669,50 @@ FROM TRANSAKSI_KAS;
 
 
 -- =====================================================================
+-- 5b. KHUSUS SUPABASE (otomatis dilewati di PostgreSQL biasa / XAMPP)
+-- Supabase membuka tabel di schema public lewat Data API (role anon dan
+-- authenticated). Aplikasi ini tidak memakai Data API, jadi aksesnya ditutup:
+-- RLS aktif tanpa policy dan semua hak role anon/authenticated dicabut.
+-- Aplikasi PHP tetap bisa akses karena login sebagai pemilik tabel (postgres).
+-- Juga dibuat tabel sesi login (schema aplikasi, di luar 13 entitas EERD):
+-- dipakai saat aplikasi jalan di Vercel, karena server serverless tidak bisa
+-- menyimpan file sesi di antara request.
+-- Ditaruh sebelum data awal karena SQL Editor Supabase menjalankan seluruh
+-- file dalam satu transaksi, dan ALTER TABLE ditolak kalau masih ada
+-- pengecekan akhir-transaksi (trigger DEFERRED) yang tertunda.
+-- =====================================================================
+DO $supabase$
+DECLARE t TEXT;
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+        RAISE NOTICE 'Bukan Supabase, bagian 6b dilewati';
+        RETURN;
+    END IF;
+
+    CREATE SCHEMA IF NOT EXISTS aplikasi;
+    CREATE TABLE IF NOT EXISTS aplikasi.sesi_login (
+        id_sesi  VARCHAR(128) PRIMARY KEY,
+        data     TEXT         NOT NULL,
+        diubah   TIMESTAMPTZ  NOT NULL DEFAULT now()
+    );
+
+    FOREACH t IN ARRAY ARRAY['mitra', 'client', 'supplier', 'anggota_tim', 'komoditas', 'proyek',
+                             'riwayat_proyek', 'item_proyek', 'produk_supplier', 'sampel_qc',
+                             'transaksi_kas', 'pemasukan', 'pengeluaran'] LOOP
+        EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
+    END LOOP;
+    ALTER TABLE aplikasi.sesi_login ENABLE ROW LEVEL SECURITY;
+
+    REVOKE ALL ON ALL TABLES    IN SCHEMA public FROM anon, authenticated;
+    REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM anon, authenticated;
+    REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM anon, authenticated, PUBLIC;
+    REVOKE ALL ON ALL TABLES    IN SCHEMA aplikasi FROM anon, authenticated;
+    REVOKE ALL ON SCHEMA aplikasi FROM anon, authenticated, PUBLIC;
+END
+$supabase$;
+
+
+-- =====================================================================
 -- 6. DATA AWAL (data fiktif untuk demo; nama mitra, nomor WA, dan nama tim bukan data asli)
 -- Satu blok DO = satu transaksi, jadi aturan yang dicek di akhir transaksi
 -- (mitra wajib berperan, proyek wajib punya item, transaksi wajib punya
@@ -1052,46 +1096,6 @@ BEGIN
     ('T026', 'Transport',        NULL);
 END
 $seed$;
-
--- =====================================================================
--- 6b. KHUSUS SUPABASE (otomatis dilewati di PostgreSQL biasa / XAMPP)
--- Supabase membuka tabel di schema public lewat Data API (role anon dan
--- authenticated). Aplikasi ini tidak memakai Data API, jadi aksesnya ditutup:
--- RLS aktif tanpa policy dan semua hak role anon/authenticated dicabut.
--- Aplikasi PHP tetap bisa akses karena login sebagai pemilik tabel (postgres).
--- Juga dibuat tabel sesi login (schema aplikasi, di luar 13 entitas EERD):
--- dipakai saat aplikasi jalan di Vercel, karena server serverless tidak bisa
--- menyimpan file sesi di antara request.
--- =====================================================================
-DO $supabase$
-DECLARE t TEXT;
-BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
-        RAISE NOTICE 'Bukan Supabase, bagian 6b dilewati';
-        RETURN;
-    END IF;
-
-    CREATE SCHEMA IF NOT EXISTS aplikasi;
-    CREATE TABLE IF NOT EXISTS aplikasi.sesi_login (
-        id_sesi  VARCHAR(128) PRIMARY KEY,
-        data     TEXT         NOT NULL,
-        diubah   TIMESTAMPTZ  NOT NULL DEFAULT now()
-    );
-
-    FOREACH t IN ARRAY ARRAY['mitra', 'client', 'supplier', 'anggota_tim', 'komoditas', 'proyek',
-                             'riwayat_proyek', 'item_proyek', 'produk_supplier', 'sampel_qc',
-                             'transaksi_kas', 'pemasukan', 'pengeluaran'] LOOP
-        EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
-    END LOOP;
-    ALTER TABLE aplikasi.sesi_login ENABLE ROW LEVEL SECURITY;
-
-    REVOKE ALL ON ALL TABLES    IN SCHEMA public FROM anon, authenticated;
-    REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM anon, authenticated;
-    REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM anon, authenticated, PUBLIC;
-    REVOKE ALL ON ALL TABLES    IN SCHEMA aplikasi FROM anon, authenticated;
-    REVOKE ALL ON SCHEMA aplikasi FROM anon, authenticated, PUBLIC;
-END
-$supabase$;
 
 
 -- =====================================================================
